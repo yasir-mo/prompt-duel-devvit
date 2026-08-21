@@ -1,0 +1,25 @@
+{
+  "$schema": "https://developers.reddit.com/schema/devvit.json",
+  "name": "prompt-duel",
+  "version": "1.0.0",
+  "description": "Interactive AI Prompt & Code Duel Arena with UGC Vaults, Real-time Leaderboards, and Daily Bounties",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": {
+        "entry": "index.html"
+      }
+    }
+  },
+  "server": {
+    "entry": "dist/server/index.js"
+  },
+  "permissions": {
+    "http": {
+      "domains": [
+        "api.anthropic.com",
+        "api.openai.com"
+      ]
+    }
+  }
+}
