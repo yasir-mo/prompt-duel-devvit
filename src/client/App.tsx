@@ -6,6 +6,7 @@ import { WinModal } from './components/WinModal.js';
 import { LeaderboardModal } from './components/LeaderboardModal.js';
 import { VaultCreator } from './components/VaultCreator.js';
 import { ParticleSystem } from './utils/particles.js';
+import { sounds } from './utils/audio.js';
 import { DEFAULT_CHALLENGES } from '../server/challenges.js';
 
 export const App: React.FC = () => {
@@ -14,6 +15,9 @@ export const App: React.FC = () => {
   const [currentTokens, setCurrentTokens] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [attemptResult, setAttemptResult] = useState<AttemptResponse | null>(null);
+  const [solvedVaultIds, setSolvedVaultIds] = useState<string[]>([]);
+  const [isMuted, setIsMuted] = useState<boolean>(sounds.getIsMuted());
+  const [theme, setTheme] = useState<string>('cyberpunk');
 
   // Modals
   const [showWinModal, setShowWinModal] = useState<boolean>(false);
@@ -23,14 +27,19 @@ export const App: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<ParticleSystem | null>(null);
 
-  // Initialize Particle Canvas
+  // Initialize Particle Canvas & Saved Solves
   useEffect(() => {
     if (canvasRef.current) {
       particlesRef.current = new ParticleSystem(canvasRef.current);
     }
+    const saved = localStorage.getItem('prompt_duel_solved_vaults');
+    if (saved) {
+      try {
+        setSolvedVaultIds(JSON.parse(saved));
+      } catch (_) {}
+    }
   }, []);
 
-  // Fetch Vaults from backend
   const fetchVaults = async () => {
     try {
       const res = await fetch('/api/vaults');
@@ -39,7 +48,7 @@ export const App: React.FC = () => {
         setVaults(data.vaults);
       }
     } catch (_) {
-      // fallback to built-ins
+      // fallback
     }
   };
 
@@ -48,6 +57,16 @@ export const App: React.FC = () => {
   }, []);
 
   const activeVault = vaults[activeVaultIndex] || DEFAULT_CHALLENGES[0];
+
+  const handleToggleSound = () => {
+    const nextMute = sounds.toggleMute();
+    setIsMuted(nextMute);
+  };
+
+  const handleThemeChange = (newTheme: string) => {
+    setTheme(newTheme);
+    document.documentElement.setAttribute('data-theme', newTheme);
+  };
 
   const handleSubmitAttempt = async (
     input: string,
@@ -69,11 +88,18 @@ export const App: React.FC = () => {
       setAttemptResult(data);
 
       if (data.success) {
-        // Trigger particle celebration
         if (particlesRef.current && canvasRef.current) {
           const rect = canvasRef.current.getBoundingClientRect();
           particlesRef.current.explode(rect.width / 2, rect.height / 3, 100);
         }
+
+        // Save solved status
+        if (!solvedVaultIds.includes(activeVault.id)) {
+          const updated = [...solvedVaultIds, activeVault.id];
+          setSolvedVaultIds(updated);
+          localStorage.setItem('prompt_duel_solved_vaults', JSON.stringify(updated));
+        }
+
         setShowWinModal(true);
       }
       return data;
@@ -99,11 +125,11 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="app-container">
+    <div className={`app-container theme-${theme}`}>
       {/* Background Particle Canvas */}
       <canvas ref={canvasRef} className="particle-canvas" />
 
-      {/* Navigation & Header */}
+      {/* Header */}
       <header className="app-header">
         <div className="header-brand">
           <span className="brand-logo">🛡️</span>
@@ -114,7 +140,27 @@ export const App: React.FC = () => {
         </div>
 
         <div className="header-actions">
-          {/* Vault Selector Dropdown */}
+          {/* Theme Selector */}
+          <select
+            className="vault-select-pill theme-selector"
+            value={theme}
+            onChange={(e) => handleThemeChange(e.target.value)}
+          >
+            <option value="cyberpunk">⚡ Neon Cyan</option>
+            <option value="matrix">🟢 Matrix Green</option>
+            <option value="reddit">🔥 Reddit Orange</option>
+          </select>
+
+          {/* Sound Toggle */}
+          <button
+            className="btn-nav btn-icon"
+            onClick={handleToggleSound}
+            title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
+          >
+            {isMuted ? '🔇' : '🔊'}
+          </button>
+
+          {/* Vault Selector Dropdown with Solved status */}
           <select
             className="vault-select-pill"
             value={activeVaultIndex}
@@ -122,7 +168,7 @@ export const App: React.FC = () => {
           >
             {vaults.map((v, i) => (
               <option key={v.id} value={i}>
-                [{v.difficulty}] {v.title}
+                {solvedVaultIds.includes(v.id) ? '✓ ' : ''}[{v.difficulty}] {v.title}
               </option>
             ))}
           </select>
@@ -138,12 +184,10 @@ export const App: React.FC = () => {
 
       {/* Main Duel Grid */}
       <main className="main-content-grid">
-        {/* Left Column: Challenge & Defense HUD */}
         <section className="left-column">
           <TripwireRadar vault={activeVault} currentTokens={currentTokens} />
         </section>
 
-        {/* Right Column: Interactive Editor & Execution Terminal */}
         <section className="right-column">
           <Terminal
             vault={activeVault}

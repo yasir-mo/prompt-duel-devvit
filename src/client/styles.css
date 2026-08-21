@@ -27,6 +27,26 @@
   --radius-sm: 6px;
 }
 
+/* Theme: Matrix */
+.theme-matrix {
+  --color-accent: #00ff66;
+  --color-success: #00ff66;
+  --bg-primary: #040804;
+  --bg-secondary: #081008;
+  --bg-card: rgba(6, 18, 6, 0.8);
+  --border-color: rgba(0, 255, 102, 0.2);
+}
+
+/* Theme: Reddit Orange */
+.theme-reddit {
+  --color-accent: #ff4500;
+  --color-success: #ff8700;
+  --bg-primary: #0e0e11;
+  --bg-secondary: #18181c;
+  --bg-card: rgba(26, 26, 32, 0.8);
+  --border-color: rgba(255, 69, 0, 0.25);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -42,7 +62,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Background Particle Canvas */
 .particle-canvas {
   position: fixed;
   top: 0;
@@ -61,7 +80,6 @@ body {
   padding: 16px 20px 40px;
 }
 
-/* Glass Card */
 .glass-card {
   background: var(--bg-card);
   backdrop-filter: var(--glass-blur);
@@ -147,6 +165,11 @@ body {
   border-color: var(--color-accent);
 }
 
+.btn-icon {
+  padding: 8px 10px;
+  font-size: 0.9rem;
+}
+
 .btn-accent-nav {
   background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(0, 255, 157, 0.2));
   border-color: var(--color-accent);
@@ -170,7 +193,7 @@ body {
   }
 }
 
-/* Tripwire Radar (Left Column) */
+/* Tripwire Radar */
 .radar-container {
   padding: 20px;
   display: flex;
@@ -244,7 +267,6 @@ body {
   font-weight: 600;
 }
 
-/* Budget Gauge */
 .budget-gauge-wrapper {
   display: flex;
   flex-direction: column;
@@ -275,7 +297,6 @@ body {
   background: var(--color-danger) !important;
 }
 
-/* Tripwires */
 .tripwires-section {
   display: flex;
   flex-direction: column;
@@ -343,7 +364,7 @@ body {
   color: var(--text-dim);
 }
 
-/* Terminal (Right Column) */
+/* Terminal */
 .terminal-container {
   padding: 0;
   display: flex;
@@ -358,6 +379,28 @@ body {
   justify-content: space-between;
   align-items: center;
   border-bottom: 1px solid var(--border-color);
+}
+
+.terminal-top-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-icon-tiny {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-icon-tiny:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-main);
 }
 
 .window-dots {
@@ -447,10 +490,16 @@ body {
 
 .action-stats {
   display: flex;
-  gap: 16px;
+  align-items: center;
+  gap: 12px;
   font-size: 0.85rem;
   color: var(--text-muted);
   font-family: var(--font-mono);
+}
+
+.shortcut-hint {
+  font-size: 0.75rem;
+  color: var(--text-dim);
 }
 
 .btn-execute {
@@ -678,7 +727,7 @@ body {
   cursor: pointer;
 }
 
-/* Leaderboard Modal */
+/* Leaderboard */
 .leaderboard-table-wrapper {
   overflow-x: auto;
   margin: 16px 0;
@@ -711,7 +760,7 @@ body {
 .col-rank { font-weight: 700; font-family: var(--font-mono); }
 .flair-chip { background: rgba(255, 255, 255, 0.06); padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; }
 
-/* Forms / UGC Creator */
+/* Creator Form */
 .creator-form {
   display: flex;
   flex-direction: column;
@@ -810,7 +859,6 @@ body {
   margin-top: 10px;
 }
 
-/* Colors */
 .text-accent { color: var(--color-accent) !important; }
 .text-success { color: var(--color-success) !important; }
 .text-warning { color: var(--color-warning) !important; }
