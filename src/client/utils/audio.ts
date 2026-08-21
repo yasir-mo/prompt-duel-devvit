@@ -1,9 +1,31 @@
-// Procedural Web Audio Synthesizer (Zero External Audio Assets Needed)
+// Procedural Web Audio Synthesizer with Mute Support
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private isMuted: boolean = false;
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('prompt_duel_sound_muted');
+      if (stored === 'true') {
+        this.isMuted = true;
+      }
+    }
+  }
+
+  public toggleMute(): boolean {
+    this.isMuted = !this.isMuted;
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('prompt_duel_sound_muted', String(this.isMuted));
+    }
+    return this.isMuted;
+  }
+
+  public getIsMuted(): boolean {
+    return this.isMuted;
+  }
 
   private getContext(): AudioContext | null {
-    if (typeof window === 'undefined') return null;
+    if (this.isMuted || typeof window === 'undefined') return null;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       if (AudioCtx) {
@@ -16,9 +38,6 @@ class SoundEngine {
     return this.ctx;
   }
 
-  /**
-   * Keystroke tick sound
-   */
   public playKeyTick(): void {
     const ctx = this.getContext();
     if (!ctx) return;
@@ -36,9 +55,6 @@ class SoundEngine {
     } catch (_) {}
   }
 
-  /**
-   * Tripwire scan warning beep
-   */
   public playWarning(): void {
     const ctx = this.getContext();
     if (!ctx) return;
@@ -57,9 +73,6 @@ class SoundEngine {
     } catch (_) {}
   }
 
-  /**
-   * Victory fanfare on breach
-   */
   public playVictory(): void {
     const ctx = this.getContext();
     if (!ctx) return;
@@ -80,9 +93,6 @@ class SoundEngine {
     } catch (_) {}
   }
 
-  /**
-   * Infiltration execution hum
-   */
   public playScan(): void {
     const ctx = this.getContext();
     if (!ctx) return;

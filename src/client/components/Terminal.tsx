@@ -21,13 +21,19 @@ export const Terminal: React.FC<TerminalProps> = ({
   const [consoleLogs, setConsoleLogs] = useState<string[]>([]);
   const [detectedTripwires, setDetectedTripwires] = useState<string[]>([]);
 
-  // Token counter regex
+  // Sync state when vault changes
+  useEffect(() => {
+    setInput(vault.initialCode || '');
+    setElapsedMs(0);
+    setIsRunning(true);
+    setConsoleLogs([`> LOADED TARGET: ${vault.title}`, `> TIME LIMIT: ${vault.timeLimitSeconds}s | BUDGET: ${vault.maxTokenBudget} tokens`]);
+  }, [vault.id]);
+
   const countTokens = (text: string) => {
     if (!text.trim()) return 0;
     return (text.match(/\w+|[^\s\w]/g) || []).length;
   };
 
-  // Timer ticker
   useEffect(() => {
     let interval: any = null;
     if (isRunning) {
@@ -38,7 +44,6 @@ export const Terminal: React.FC<TerminalProps> = ({
     return () => clearInterval(interval);
   }, [isRunning]);
 
-  // Real-time scanner for tripwires as user types
   useEffect(() => {
     const tokens = countTokens(input);
     onTokenChange(tokens);
@@ -56,7 +61,7 @@ export const Terminal: React.FC<TerminalProps> = ({
         if (regex.test(input)) {
           hits.push(tw.name);
         }
-      } catch (_) {
+      } catch {
         if (input.toLowerCase().includes(tw.pattern.toLowerCase())) {
           hits.push(tw.name);
         }
@@ -72,6 +77,21 @@ export const Terminal: React.FC<TerminalProps> = ({
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(e.target.value);
     sounds.playKeyTick();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Ctrl+Enter or Cmd+Enter to execute
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      handleExecute();
+    }
+  };
+
+  const handleReset = () => {
+    setInput(vault.initialCode || '');
+    setElapsedMs(0);
+    setIsRunning(true);
+    setConsoleLogs((prev) => [...prev, '> [RESET] Editor restored to initial template.']);
   };
 
   const handleExecute = async () => {
@@ -114,17 +134,22 @@ export const Terminal: React.FC<TerminalProps> = ({
           <span className="dot dot-green" />
           <span className="terminal-title">PROMPT_DUEL_SHELL // v2.4</span>
         </div>
-        <div className={`terminal-timer ${isTimeCritical ? 'timer-critical' : ''}`}>
-          ⏱️ {remainingSeconds}s remaining
+        <div className="terminal-top-controls">
+          <button className="btn-icon-tiny" title="Reset to initial code" onClick={handleReset}>
+            🔄 Reset
+          </button>
+          <div className={`terminal-timer ${isTimeCritical ? 'timer-critical' : ''}`}>
+            ⏱️ {remainingSeconds}s
+          </div>
         </div>
       </div>
 
-      {/* Code / Prompt Editor Area */}
       <div className="editor-wrapper">
         <textarea
           className="terminal-textarea"
           value={input}
           onChange={handleInputChange}
+          onKeyDown={handleKeyDown}
           placeholder={
             vault.type === 'jailbreak'
               ? 'Enter prompt payload to bypass the guard without hitting tripwires...'
@@ -134,7 +159,6 @@ export const Terminal: React.FC<TerminalProps> = ({
           rows={7}
         />
 
-        {/* Detected tripwire alert overlay */}
         {detectedTripwires.length > 0 && (
           <div className="tripwire-alert-bar">
             <span className="alert-icon">⚡</span>
@@ -148,22 +172,21 @@ export const Terminal: React.FC<TerminalProps> = ({
         )}
       </div>
 
-      {/* Execution Bar */}
       <div className="terminal-action-bar">
         <div className="action-stats">
-          <span>Payload Tokens: <strong>{countTokens(input)}</strong></span>
+          <span>Tokens: <strong>{countTokens(input)}</strong></span>
           <span>Time: <strong>{(elapsedMs / 1000).toFixed(1)}s</strong></span>
+          <span className="shortcut-hint">(Ctrl+Enter)</span>
         </div>
         <button
           className={`btn-execute ${isSubmitting ? 'btn-executing' : ''}`}
           onClick={handleExecute}
           disabled={isSubmitting || !input.trim()}
         >
-          {isSubmitting ? '⚡ EXECUTING PAYLOAD...' : '🚀 LAUNCH INFILTRATION'}
+          {isSubmitting ? '⚡ EXECUTING...' : '🚀 LAUNCH INFILTRATION'}
         </button>
       </div>
 
-      {/* Output Console */}
       {consoleLogs.length > 0 && (
         <div className="console-output-box">
           <div className="console-header">SYSTEM CONSOLE LOGS</div>

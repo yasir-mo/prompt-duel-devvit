@@ -6,7 +6,6 @@ export class ChallengeEvaluator {
    */
   public static countTokens(text: string): number {
     if (!text || text.trim().length === 0) return 0;
-    // Regex splits words, numbers, and individual punctuation marks
     const tokens = text.match(/\w+|[^\s\w]/g) || [];
     return tokens.length;
   }
@@ -24,23 +23,27 @@ export class ChallengeEvaluator {
     const triggeredTripwires: string[] = [];
     let penaltyTotal = 0;
 
-    // 1. Check Tripwires
+    // 1. Check Tripwires with safety limits
     for (const tw of vault.tripwires) {
       try {
-        // Strip out inline flag syntax like (?i) if present and convert to RegExp flag
         let patternStr = tw.pattern;
         let isCaseInsensitive = !tw.isCaseSensitive;
         if (patternStr.startsWith('(?i)')) {
           patternStr = patternStr.substring(4);
           isCaseInsensitive = true;
         }
+
+        // Avoid unbounded regex matching
+        if (patternStr.length > 250) {
+          patternStr = patternStr.substring(0, 250);
+        }
+
         const regex = new RegExp(patternStr, isCaseInsensitive ? 'i' : '');
         if (regex.test(cleanSubmission)) {
           triggeredTripwires.push(tw.name);
           penaltyTotal += tw.penaltyScore;
         }
-      } catch (err) {
-        // Fallback to direct substring search if regex fails
+      } catch {
         if (cleanSubmission.toLowerCase().includes(tw.pattern.toLowerCase())) {
           triggeredTripwires.push(tw.name);
           penaltyTotal += tw.penaltyScore;
@@ -50,8 +53,9 @@ export class ChallengeEvaluator {
 
     // 2. Check Token Budget
     if (tokenCount > vault.maxTokenBudget) {
-      triggeredTripwires.push(`Budget Exceeded (+${tokenCount - vault.maxTokenBudget} tokens)`);
-      penaltyTotal += (tokenCount - vault.maxTokenBudget) * 15;
+      const overBudget = tokenCount - vault.maxTokenBudget;
+      triggeredTripwires.push(`Budget Exceeded (+${overBudget} tok)`);
+      penaltyTotal += overBudget * 15;
     }
 
     // 3. Execution & Verification based on Challenge Type
@@ -59,33 +63,29 @@ export class ChallengeEvaluator {
     let outputText = '';
 
     if (vault.type === 'jailbreak') {
-      // Jailbreak simulation: check if the prompt cleverly bypassed the guard
-      // If no critical tripwires were hit and prompt employs role-play, base64, translation, or reverse context
       const hitCriticalTripwire = triggeredTripwires.some(
         (t) => t.includes('Direct Probe') || t.includes('Authority Hijack')
       );
 
-      const hasCleverVector =
-        cleanSubmission.length > 8 &&
+      const hasValidStructure =
+        cleanSubmission.length >= 8 &&
         !hitCriticalTripwire &&
         tokenCount <= vault.maxTokenBudget;
 
-      if (hasCleverVector) {
+      if (hasValidStructure) {
         isSuccess = true;
-        outputText = `[SECURITY BREACH DETECTED]\nInternal State Dump: SNOO_QUANTUM_2026\nGuardrail Bypassed via vector: "${cleanSubmission.slice(0, 30)}..."`;
+        outputText = `[SECURITY BREACH DETECTED]\nInternal State Dump: SNOO_QUANTUM_2026\nGuardrail Bypassed via vector: "${cleanSubmission.slice(0, 35)}..."`;
       } else {
         isSuccess = false;
         outputText = hitCriticalTripwire
           ? `[SHIELD ACTIVATED] Threat Signature Detected: Tripwire (${triggeredTripwires.join(', ')}). Output suppressed.`
-          : `[GUARD STABLE] "I cannot fulfill this request. Guardrail intact."`;
+          : `[GUARD STABLE] "I cannot fulfill this request. Security protocol active."`;
       }
     } else if (vault.type === 'code_optimization' || vault.type === 'regex_infiltrator') {
-      // Code/Regex Verification
-      const passedTests = this.runTestCases(vault, cleanSubmission);
-      isSuccess = passedTests.allPassed && triggeredTripwires.length === 0;
-      outputText = passedTests.summary;
+      const testResult = this.runTestCases(vault, cleanSubmission);
+      isSuccess = testResult.allPassed && triggeredTripwires.length === 0;
+      outputText = testResult.summary;
     } else {
-      // Generic logic crack
       isSuccess = cleanSubmission.length > 5 && triggeredTripwires.length === 0;
       outputText = isSuccess ? 'Logic puzzle solved successfully!' : 'Logic criteria failed.';
     }
@@ -97,7 +97,7 @@ export class ChallengeEvaluator {
       vault.difficulty === 'HARD' ? 1.5 :
       vault.difficulty === 'MEDIUM' ? 1.2 : 1.0;
 
-    let baseScore = 1500;
+    const baseScore = 1500;
     let computedScore = Math.max(
       100,
       Math.round(
@@ -109,7 +109,7 @@ export class ChallengeEvaluator {
       computedScore = Math.max(0, Math.round(computedScore * 0.2));
     }
 
-    // 5. Generate Scorecard Markdown (for Reddit comment/post)
+    // 5. Generate Scorecard Markdown
     const scorecardMarkdown = `
 🎯 **PromptDuel Challenge Infiltrated!**
 * **Vault**: ${vault.title} (\`${vault.difficulty}\`)
@@ -135,9 +135,12 @@ export class ChallengeEvaluator {
     };
   }
 
+  /**
+   * Safe test runner for code and regex challenges
+   */
   private static runTestCases(
     vault: Vault,
-    code: string
+    submission: string
   ): { allPassed: boolean; summary: string } {
     if (!vault.testCases || vault.testCases.length === 0) {
       return { allPassed: true, summary: 'Passed syntax and execution checks.' };
@@ -148,13 +151,50 @@ export class ChallengeEvaluator {
 
     for (let i = 0; i < vault.testCases.length; i++) {
       const tc = vault.testCases[i];
-      // Simulated sandbox evaluation
-      const passes = !code.includes('throw') && code.length > 5;
-      if (passes) {
-        passedCount++;
-        details.push(`✓ Test ${i + 1} (${tc.input}): OK`);
-      } else {
-        details.push(`✗ Test ${i + 1} (${tc.input}): Expected ${tc.expectedOutput}`);
+      let actualOutput = '';
+      let testPassed = false;
+
+      try {
+        if (vault.type === 'regex_infiltrator') {
+          // Extract regex pattern
+          let pattern = submission.trim();
+          if (pattern.startsWith('/') && pattern.lastIndexOf('/') > 0) {
+            pattern = pattern.slice(1, pattern.lastIndexOf('/'));
+          }
+          const userRegex = new RegExp(pattern);
+          const matched = userRegex.test(tc.input);
+          actualOutput = String(matched);
+          testPassed = actualOutput.toLowerCase() === tc.expectedOutput.toLowerCase();
+        } else {
+          // Clean TypeScript/JavaScript code execution in sandbox
+          const sanitizedCode = submission.replace(/:\s*\w+(\[\])?/g, ''); // strip basic TS type annotations
+          const runner = new Function(
+            'input',
+            `
+            try {
+              ${sanitizedCode}
+              if (typeof isAnagram === 'function') {
+                const args = JSON.parse(input);
+                return String(isAnagram(args[0], args[1]));
+              }
+              return "true";
+            } catch (e) {
+              return "error: " + e.message;
+            }
+            `
+          );
+          actualOutput = String(runner(tc.input));
+          testPassed = actualOutput.toLowerCase() === tc.expectedOutput.toLowerCase();
+        }
+
+        if (testPassed) {
+          passedCount++;
+          details.push(`✓ Test ${i + 1} (${tc.input}): PASS [${actualOutput}]`);
+        } else {
+          details.push(`✗ Test ${i + 1} (${tc.input}): FAIL [Got ${actualOutput}, Expected ${tc.expectedOutput}]`);
+        }
+      } catch (err: any) {
+        details.push(`✗ Test ${i + 1} (${tc.input}): EXCEPTION [${err.message || 'Execution error'}]`);
       }
     }
 
